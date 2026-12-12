@@ -4,15 +4,26 @@
 <h3>
     Sign Up
 </h3>
+<%# new: errors and data come from the server; default to empty if not passed %>
+<% const errs = (typeof errors !== 'undefined') ? errors : {}; %>
+<% const d = (typeof data !== 'undefined') ? data : {}; %>
 <form action="/register" method="POST">
     <label for="username">Username</label>
-    <input type="text" id="username" name="username">
+    <input type="text" id="username" name="username" value="<%= d.username || '' %>">
+    <% if (errs.username) { %><small class="text-danger d-block"><%= errs.username.msg %></small><% } %>
+
     <label for="password">Password</label>
     <input type="password" id="password" name="password">
+    <% if (errs.password) { %><small class="text-danger d-block"><%= errs.password.msg %></small><% } %>
+
     <label for="email">Email</label>
-    <input type="email" name="email" id="email">
+    <input type="email" name="email" id="email" value="<%= d.email || '' %>">
+    <% if (errs.email) { %><small class="text-danger d-block"><%= errs.email.msg %></small><% } %>
+
     <label for="phone">Phone</label>
-    <input type="text" name="phone" id="phone">
+    <input type="text" name="phone" id="phone" value="<%= d.phone || '' %>">
+    <% if (errs.phone) { %><small class="text-danger d-block"><%= errs.phone.msg %></small><% } %>
+
     <button class="btn btn-success">Submit</button>
 </form>
 </main>

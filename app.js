@@ -7,10 +7,11 @@ const express               =  require('express'),
       LocalStrategy         =  require("passport-local"),
       passportLocalMongoose =  require("passport-local-mongoose"),
       User                  =  require("./models/user"),
-      mongoSanitize         =  require('express-mongo-sanitize'),   // new: NoSQL injection
-      rateLimit             =  require('express-rate-limit'),       // new: brute force / DoS
-      xss                   =  require('xss-clean'),                // new: XSS
-      helmet                =  require('helmet');                   // new: security headers
+      mongoSanitize         =  require('express-mongo-sanitize'),   // NoSQL injection
+      rateLimit             =  require('express-rate-limit'),       // brute force / DoS
+      xss                   =  require('xss-clean'),                // XSS
+      helmet                =  require('helmet'),                   // security headers
+      { check, validationResult } = require('express-validator');   // new: signup validation (extra exercise)
 
 //Connecting database
 mongoose.connect("mongodb://localhost/auth_demo");
@@ -83,11 +84,33 @@ app.post("/login",passport.authenticate("local",{
 }),function (req, res){
 });
 app.get("/register",(req,res)=>{
-    res.render("register");
+    res.render("register", { errors: {}, data: {} });
 });
 
-// changed: Mongoose 9 no longer accepts callbacks, so register uses async/await
-app.post("/register", async (req,res)=>{
+// new (extra exercise): validation rules for the sign up form
+const registerRules = [
+    check('username')
+        .trim()
+        .isLength({ min: 4, max: 20 }).withMessage('Username must be 4 to 20 characters')
+        .isAlphanumeric().withMessage('Username can only contain letters and numbers'),
+    check('password')
+        .isStrongPassword({ minLength: 8, minLowercase: 1, minUppercase: 1, minNumbers: 1, minSymbols: 1 })
+        .withMessage('Password must be at least 8 characters with an uppercase letter, a lowercase letter, a number and a symbol'),
+    check('email')
+        .optional({ checkFalsy: true })
+        .isEmail().withMessage('Please enter a valid email'),
+    check('phone')
+        .optional({ checkFalsy: true })
+        .isNumeric().withMessage('Phone can only contain numbers')
+];
+
+// changed: validation first; Mongoose 9 no longer accepts callbacks, so register uses async/await
+app.post("/register", registerRules, async (req,res)=>{
+    const result = validationResult(req);
+    if (!result.isEmpty()) {
+        // show each error next to its field, and keep what the user typed (except the password)
+        return res.render("register", { errors: result.mapped(), data: req.body });
+    }
     try {
         await User.register(new User({username: req.body.username,email: req.body.email,phone: req.body.phone}), req.body.password);
         passport.authenticate("local")(req,res,function(){
@@ -95,7 +118,8 @@ app.post("/register", async (req,res)=>{
         });
     } catch (err) {
         console.log(err);
-        res.render("register");
+        // e.g. "A user with the given username is already registered"
+        res.render("register", { errors: { username: { msg: err.message } }, data: req.body });
     }
 });
 // changed: Passport 0.7 requires a callback in req.logout()
